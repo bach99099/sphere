@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>アラル海 衛星画像タイムラプス 2000-2020</title>
+
+  <link
+    href="https://api.mapbox.com/mapbox-gl-js/v3.36.0/mapbox-gl.css"
+    rel="stylesheet"
+  >
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.36.0/mapbox-gl.js"></script>
+
+  <style>
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      font-family: sans-serif;
+    }
+
+    #map {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+    }
+
+    #timeline-panel {
+      position: absolute;
+      z-index: 10;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      width: min(760px, calc(100% - 60px));
+      box-sizing: border-box;
+      padding: 14px 18px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+    }
+
+    #year-display {
+      margin-bottom: 9px;
+      text-align: center;
+      font-size: 26px;
+      font-weight: bold;
+    }
+
+    #controls-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    #year-slider {
+      width: 100%;
+      cursor: pointer;
+    }
+
+    #play-button {
+      min-width: 92px;
+      padding: 8px 12px;
+      border: 1px solid #777;
+      border-radius: 6px;
+      background: #fff;
+      color: #222;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    #play-button:hover {
+      background: #f2f2f2;
+    }
+
+    #year-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      padding-right: 104px;
+      color: #666;
+      font-size: 11px;
+    }
+
+    #info-panel {
+      position: absolute;
+      z-index: 10;
+      top: 20px;
+      left: 20px;
+      max-width: 300px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    #info-panel strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 15px;
+    }
+
+    @media (max-width: 680px) {
+      #timeline-panel {
+        width: calc(100% - 24px);
+        bottom: 12px;
+        padding: 12px;
+      }
+
+      #controls-row {
+        grid-template-columns: 1fr 82px;
+        gap: 8px;
+      }
+
+      #play-button {
+        min-width: 82px;
+        padding: 7px 8px;
+      }
+
+      #year-labels {
+        padding-right: 90px;
+      }
+
+      #info-panel {
+        top: 10px;
+        left: 10px;
+        max-width: 230px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="map"></div>
+
+  <div id="info-panel">
+    <strong>アラル海の変化</strong>
+    2000-2020年・2年間隔
+  </div>
+
+  <div id="timeline-panel">
+    <div id="year-display">2000年</div>
+
+    <div id="controls-row">
+      <input
+        id="year-slider"
+        type="range"
+        min="0"
+        max="10"
+        step="1"
+        value="0"
+      >
+
+      <button id="play-button" type="button">
+        ▶ 自動再生
+      </button>
+    </div>
+
+    <div id="year-labels">
+      <span>2000</span>
+      <span>2010</span>
+      <span>2020</span>
+    </div>
+  </div>
+
+  <script>
+    // --------------------------------------------------
+    // 1. Mapbox Public Access Token
+    // --------------------------------------------------
+    mapboxgl.accessToken = 'pk.eyJ1IjoiYmFjaDk5MDk5IiwiYSI6ImNteDRrYzdnbDA2bmYyeHM1ZmZkZWt4bmgifQ.NOlOUREJKWrEzh2iknOosA';
+
+    // --------------------------------------------------
+    // 2. Mapbox StudioでPublishしたStyle URL
+    //    衛星画像レイヤー11枚を含むStyleを指定してください。
+    // --------------------------------------------------
+    const STYLE_URL =
+      'mapbox://styles/bach99099/cmx7my1yn00e301sq94e62bfj';
+
+    // --------------------------------------------------
+    // 3. 各年の「Style Layer ID」を入力
+    //
+    // 注意：ここに入れるのはTileset IDではなく、
+    // Mapbox StudioのLayers欄に表示されるLayer IDです。
+    //
+    // 例：
+    // { year: 2000, layerId: 'aral-2000' }
+    // --------------------------------------------------
+    const periods = [
+      { year: 2000, layerId: 'bach99099-v6pjas' },
+      { year: 2002, layerId: 'bach99099-i2mnsd' },
+      { year: 2004, layerId: 'bach99099-pywroi' },
+      { year: 2006, layerId: 'bach99099-hu5vb4' },
+      { year: 2008, layerId: 'bach99099-p7ze72' },
+      { year: 2010, layerId: 'bach99099-3lwhrx' },
+      { year: 2012, layerId: 'bach99099-wfovjg' },
+      { year: 2014, layerId: 'bach99099-ykg3qw' },
+      { year: 2016, layerId: 'bach99099-43rhhm' },
+      { year: 2018, layerId: 'bach99099-jlw0na' },
+      { year: 2020, layerId: 'bach99099-rph5cp' }
+    ];
+
+    // 自動再生の切替間隔（ミリ秒）。
+    // 1000 = 1秒ごと。
+    const PLAY_INTERVAL_MS = 1000;
+
+    let currentIndex = 0;
+    let playTimer = null;
+
+    // アラル海付近。必要に応じて調整してください。
+    const map = new mapboxgl.Map({
+      container: 'map',
+      style: STYLE_URL,
+      center: [59.5, 45.2],
+      zoom: 7
+    });
+
+    map.addControl(
+      new mapboxgl.NavigationControl(),
+      'top-right'
+    );
+
+    const yearDisplay =
+      document.getElementById('year-display');
+
+    const yearSlider =
+      document.getElementById('year-slider');
+
+    const playButton =
+      document.getElementById('play-button');
+
+    // --------------------------------------------------
+    // 指定年代だけ表示
+    // --------------------------------------------------
+    function showPeriod(index) {
+      currentIndex = Number(index);
+
+      const selectedPeriod = periods[currentIndex];
+
+      yearDisplay.textContent =
+        `${selectedPeriod.year}年`;
+
+      yearSlider.value =
+        String(currentIndex);
+
+      periods.forEach((period, periodIndex) => {
+        if (!map.getLayer(period.layerId)) {
+          console.warn(
+            `レイヤーが見つかりません: ${period.layerId}`
+          );
+          return;
+        }
+
+        map.setLayoutProperty(
+          period.layerId,
+          'visibility',
+          periodIndex === currentIndex
+            ? 'visible'
+            : 'none'
+        );
+      });
+    }
+
+    // --------------------------------------------------
+    // 自動再生開始
+    // --------------------------------------------------
+    function startPlayback() {
+      if (playTimer !== null) {
+        return;
+      }
+
+      playButton.textContent = '■ 停止';
+
+      playTimer = window.setInterval(() => {
+        const nextIndex =
+          (currentIndex + 1) % periods.length;
+
+        showPeriod(nextIndex);
+      }, PLAY_INTERVAL_MS);
+    }
+
+    // --------------------------------------------------
+    // 自動再生停止
+    // --------------------------------------------------
+    function stopPlayback() {
+      if (playTimer !== null) {
+        window.clearInterval(playTimer);
+        playTimer = null;
+      }
+
+      playButton.textContent = '▶ 自動再生';
+    }
+
+    // --------------------------------------------------
+    // 再生 / 停止切替
+    // --------------------------------------------------
+    function togglePlayback() {
+      if (playTimer === null) {
+        startPlayback();
+      } else {
+        stopPlayback();
+      }
+    }
+
+    // --------------------------------------------------
+    // Style読み込み後
+    // --------------------------------------------------
+    map.on('load', () => {
+      showPeriod(0);
+
+      yearSlider.addEventListener(
+        'input',
+        (event) => {
+          // 手動操作を始めたら自動再生を停止。
+          stopPlayback();
+          showPeriod(event.target.value);
+        }
+      );
+
+      playButton.addEventListener(
+        'click',
+        () => {
+          togglePlayback();
+        }
+      );
+    });
+  </script>
+</body>
+</html>
